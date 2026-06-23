@@ -101,17 +101,76 @@ class MockClient:
 #   fetch_all(client)                -> list[dict], normalized, price-sorted
 # ===========================================================================
 
+# CANONICAL SCHEMA every record must be normalized to:
+#     {
+#         "id":       str   # from "id" or "flight_id" or "ref"; "" if none
+#         "price":    float # from "price" or "fare" or "amount"; see Part 4
+#         "carrier":  str   # from "carrier" or "airline"; "" if none
+#         "stops":    int   # from "stops"; 0 if missing
+#     }
 def normalize_record(raw):
-    
-    raise NotImplementedError("Part 1: normalize_record")
+    id = raw.get("id", raw.get("flight_id", raw.get("ref")))
+    if id is None:
+        id = ""
+    try :
+        id = str(id)
+    except ValueError:
+        id = None
+
+    price = raw.get("price", raw.get("fare", raw.get("amount")))
+    if price is None:
+        price = float('inf')
+    try :
+        price = float(price)
+    except ValueError:
+        price = float('inf')
+
+    carrier = raw.get("carrier", raw.get("airline"))
+    if carrier is None:
+        carrier = ""
+    try :
+        carrier = str(carrier)
+    except ValueError:
+        carrier = ""
+
+    stops = raw.get("stops", 0)
+    try:
+        stops = int(stops)
+    except ValueError:
+        stops = 0
+
+    return {"id" : id , "price" : price, "carrier" : carrier, "stops" : stops}
 
 
 def combine_and_sort(list_a, list_b):
-    raise NotImplementedError("Part 2: combine_and_sort")
+    combined_ls = list_a + list_b
+    combined_ls_normalized = []
+    for obj in combined_ls:
+        combined_ls_normalized.append(normalize_record(obj))
+    return sorted(combined_ls_normalized, key = lambda x : x["price"])
+
+    
+    
+# self._pages = {
+#             1: {"data": [{"flight_id": "A1", "fare": "300", "airline": "Zeta"},
+#                          {"flight_id": "A2", "price": 150, "carrier": "Mu"}],
+#                 "total_pages": 2},
+#             2: {"data": [{"id": "B1", "amount": 99.99, "airline": "Nu", "stops": 1},
+#                          {"ref": "B2", "airline": "Pi"}],   # no price field
+#                 "total_pages": 2},
+#         }
 
 
-def fetch_all(client):
-    raise NotImplementedError("Part 3: fetch_all")
+def fetch_all(client : MockClient):
+    getInitialPage = client.get(1)
+    totalPages = int(getInitialPage["total_pages"])
+    all_data = []
+    for i in range(1, totalPages + 1):
+        page = client.get(i)
+        data = page["data"]
+        all_data = all_data + data
+    
+    return combine_and_sort(all_data, [])
 
 
 # ===========================================================================
